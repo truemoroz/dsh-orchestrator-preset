@@ -1,0 +1,40 @@
+{
+  "name": "dsh-orchestrator-preset",
+  "version": "0.4.0",
+  "description": "Portable Orchestrator agent preset for DSH 0.3.0-rc.1 Web: configurable writer/reviewer models with fail-closed routing, read-only reviewer, optional meow-memory allowlist, and English preset names.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "dsh": "0.3.0-rc.1"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./guard": "./lib/guard.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-api-remotes"
+      ],
+      "platform": "web"
+    }
+  },
+  "files": [
+    "lib/**/*.js",
+    "cordis.patch.yml",
+    "README.md",
+    "package.json"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "3.20.0"
+  }
+}

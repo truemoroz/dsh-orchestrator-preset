@@ -1,0 +1,6 @@
+# dsh-orchestrator-preset bundle patch: registers the `orchestrator` agent
+# preset in the live agentPresets registry on host boot. It adds one host row
+# and does not replace or edit any shipped preset (including `standard`).
+- insert:
+    - id: orchestrator-preset
+      name: 'dsh-orchestrator-preset'
