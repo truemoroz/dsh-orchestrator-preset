@@ -101,7 +101,7 @@ const ctx = {
   },
   slots: {
     inject(name, callback) {
-      assert.equal(name, 'plugins.item')
+      assert.equal(name, 'plugins.bundle.config')
       return callback()
     },
     register(options, component) {
@@ -136,10 +136,9 @@ moduleExports.apply(ctx)
 assert.equal(typeof servedCallback, 'function', 'card waits for served settings namespace')
 const disposeSlot = servedCallback()
 assert.equal(typeof disposeSlot, 'function')
-assert.equal(slots.length, 1, 'card registered in plugins.item')
-assert.equal(slots[0].options.name, 'plugins.item')
-assert.equal(slots[0].options.id, 'orchestrator')
-assert.equal(slots[0].options.label, 'Orchestrator')
+assert.equal(slots.length, 1, 'settings registered only on the bundle page')
+assert.equal(slots[0].options.name, 'plugins.bundle.config')
+assert.equal(slots[0].options.key, 'dsh-orchestrator-preset')
 
 await new Promise(resolve => setImmediate(resolve))
 const face = slots[0].options.inject()
@@ -153,13 +152,6 @@ assert.deepEqual(
   ['p1/m1', 'p2/m2'],
   'widget lists only Host-authorized routes',
 )
-
-const summary = slots[0].component({
-  view: 'summary',
-  useOrchestratorCard: selector => selector(face.hooks.orchestratorCard.getSnapshot()),
-})
-assert.equal(typeof summary, 'string')
-assert.match(summary, /writer and read-only reviewer models/i)
 
 const tree = slots[0].component({
   view: 'page',

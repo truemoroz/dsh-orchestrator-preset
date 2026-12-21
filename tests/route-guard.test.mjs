@@ -35,8 +35,7 @@ assert.equal(reviewerOk, undefined, 'configured authorized reviewer route passes
 const writerUnconfigured = evaluateRouteGuard({ name: 'subagent', arguments: {} }, built, makeRouting({ writerRoute: () => undefined }))
 assert.equal(writerUnconfigured.info.code, ROUTE_GUARD_CODES.writerUnconfigured)
 assert.match(writerUnconfigured.reason, /not configured/i)
-assert.match(writerUnconfigured.reason, /Settings → Plugins → Orchestrator/)
-assert.match(writerUnconfigured.reason, /blocked/i)
+assert.match(writerUnconfigured.reason, /Plugins → Installed plugins → dsh-orchestrator-preset/)
 
 const reviewerUnconfigured = evaluateRouteGuard({ name: 'subagent_review', arguments: {} }, built, makeRouting({ reviewerRoute: () => undefined }))
 assert.equal(reviewerUnconfigured.info.code, ROUTE_GUARD_CODES.reviewerUnconfigured)

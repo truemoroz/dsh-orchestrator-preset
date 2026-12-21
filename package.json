@@ -1,6 +1,6 @@
 {
   "name": "dsh-orchestrator-preset",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Portable Orchestrator agent preset for DSH 0.3.0-rc.1 Web: configurable writer/reviewer models with fail-closed routing, read-only reviewer, optional meow-memory allowlist, and English preset names.",
   "private": true,
   "type": "module",

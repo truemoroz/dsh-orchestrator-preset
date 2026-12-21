@@ -12,9 +12,14 @@
  */
 
 import assert from 'node:assert/strict'
-import { apply, MEMORY_TOOLS, PRESET_ID, TOOL_ALLOWLIST } from '../lib/guard.js'
+import { apply, MEMORY_TOOLS, PRESET_ID, TEAM_TOOLS, TOOL_ALLOWLIST } from '../lib/guard.js'
 
-const BASE_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name))
+// Both optional providers (meow-memory, Agent Teams) are absent from the
+// runtime at mount, so the expected per-Agent filter starts as the static
+// allowlist minus every optional name.
+const BASE_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name) && !TEAM_TOOLS.includes(name))
+// Memory installed, Agent Teams still absent.
+const MEMORY_ONLY_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !TEAM_TOOLS.includes(name))
 const listeners = new Map()
 const effects = []
 const guardCalls = []
@@ -115,7 +120,7 @@ assert.equal(agent.restrictions[0].active, false, 'previous restriction disposer
 assert.equal(agent.restrictions[0].lifted, undefined)
 assert.equal(agent.lifted, 1, 'old restriction lifted once during replacement')
 assert.equal(agent.restrictions[1].active, true, 'new restriction active after optional arrival')
-assert.deepEqual(agent.restrictions[1].allow, TOOL_ALLOWLIST, 'arrived optional tools enter allow filter')
+assert.deepEqual(agent.restrictions[1].allow, MEMORY_ONLY_ALLOWLIST, 'arrived optional memory tools enter allow filter')
 
 // Late removal: optional names leave the allow filter again.
 for (const toolName of MEMORY_TOOLS) globalTools.delete(toolName)
@@ -130,13 +135,56 @@ assert.equal(agent.lifted, 2, 'replacement lifted exactly once')
 for (const toolName of MEMORY_TOOLS) globalTools.add(toolName)
 emit('tools/change', {})
 assert.equal(agent.restrictions.length, 4, 'restriction replaced when optional tools return')
-assert.deepEqual(agent.restrictions[3].allow, TOOL_ALLOWLIST, 'returned optional tools enter allow filter')
+assert.deepEqual(agent.restrictions[3].allow, MEMORY_ONLY_ALLOWLIST, 'returned optional memory tools enter allow filter')
 assert.equal(agent.lifted, 3, 'replacement lifted exactly once')
 
 agent.ctx.composed = 'standard'
 emit('tools/change', {})
 assert.equal(agent.lifted, 4, 'switching away lifts restriction')
 assert.equal(agent.restrictions[3].active, false, 'restriction disposer ran')
+
+// Optional Agent Teams provider, tracked on its own Agent. The orchestrator
+// Agent above is composed as `standard` here, so these sweeps leave it alone.
+// Phase 1: provider absent, so its four names stay out of the allow filter
+// while the execution guard still accepts them for a later arrival.
+const teamAgent = makeAgent('agent-c')
+agents.push(teamAgent)
+emit('agent/created', { agent: teamAgent })
+assert.equal(teamAgent.restrictions.length, 1, 'team Agent restricted on creation')
+assert.deepEqual(teamAgent.restrictions[0].allow, MEMORY_ONLY_ALLOWLIST, 'absent team provider is excluded from allow')
+for (const toolName of TEAM_TOOLS) {
+  assert.equal(guardCalls[0]({ name: toolName }), undefined, `static guard allows optional ${toolName}`)
+}
+
+// Phase 2: provider present unscoped but its tools disabled for the Agent.
+// Hiding from one Agent is the Agent scope's execution-time restriction and
+// emits no `tools/change`, so guard bookkeeping must stay untouched.
+for (const toolName of TEAM_TOOLS) globalTools.add(toolName)
+emit('tools/change', {})
+assert.equal(teamAgent.restrictions.length, 2, 'present team provider replaces the restriction')
+assert.equal(teamAgent.restrictions[0].active, false, 'previous team restriction lifted')
+assert.deepEqual(teamAgent.restrictions[1].allow, TOOL_ALLOWLIST, 'present team provider enters allow')
+assert.equal(teamAgent.lifted, 1, 'team arrival lifted exactly once')
+assert.equal(teamAgent.restrictions.length, 2, 'per-Agent team-tool hiding reattaches nothing')
+assert.equal(teamAgent.restrictions[1].active, true, 'per-Agent team-tool hiding keeps the restriction')
+for (const toolName of TEAM_TOOLS) {
+  assert.equal(guardCalls[0]({ name: toolName }), undefined, `execution guard still allows ${toolName} while an Agent hides it`)
+}
+
+// Phase 3: provider on, then off, then on again for that same Agent.
+for (const toolName of TEAM_TOOLS) globalTools.delete(toolName)
+emit('tools/change', {})
+assert.equal(teamAgent.restrictions.length, 3, 'removed team provider replaces the restriction')
+assert.equal(teamAgent.restrictions[1].active, false, 'team restriction lifted on removal')
+assert.deepEqual(teamAgent.restrictions[2].allow, MEMORY_ONLY_ALLOWLIST, 'removed team names leave allow')
+assert.equal(teamAgent.lifted, 2, 'team removal lifted exactly once')
+
+for (const toolName of TEAM_TOOLS) globalTools.add(toolName)
+emit('tools/change', {})
+assert.equal(teamAgent.restrictions.length, 4, 'returned team provider replaces the restriction')
+assert.equal(teamAgent.restrictions[2].active, false, 'team restriction lifted on return')
+assert.deepEqual(teamAgent.restrictions[3].allow, TOOL_ALLOWLIST, 'returned team names enter allow')
+assert.equal(teamAgent.lifted, 3, 'team return lifted exactly once')
 
 agent.ctx.composed = PRESET_ID
 emit('tools/change', {})
@@ -158,9 +206,12 @@ assert.equal(disposedAgent.lifted, 0, 'agent/disposed does not call disposer on 
 for (const dispose of effects.splice(0).reverse()) dispose()
 assert.equal(agent.lifted, 5, 'plugin disposal lifts surviving restriction')
 assert.equal(agent.restrictions[4].active, false, 'latest restriction disposed')
+assert.equal(teamAgent.lifted, 4, 'plugin disposal lifts the team Agent restriction')
+assert.equal(teamAgent.restrictions[3].active, false, 'latest team restriction disposed')
 assert.equal(disposedAgent.lifted, 0, 'disposed agent restriction was not touched')
 emit('tools/change', {})
 assert.equal(agent.restrictions.length, 5, 'disposed guard does not reattach restriction')
+assert.equal(teamAgent.restrictions.length, 4, 'disposed guard does not reattach the team restriction')
 assert.deepEqual(warnings, [], 'lifecycle produced no warnings')
 
 console.log(JSON.stringify({
@@ -168,6 +219,7 @@ console.log(JSON.stringify({
   allowlist: TOOL_ALLOWLIST,
   baseAllowlist: BASE_ALLOWLIST,
   memoryTools: MEMORY_TOOLS,
+  teamTools: TEAM_TOOLS,
   agentRestrictions: agent.restrictions.length,
   agentLifted: agent.lifted,
   disposedAgentLifted: disposedAgent.lifted,

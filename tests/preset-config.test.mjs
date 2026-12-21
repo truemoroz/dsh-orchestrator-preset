@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Keyless unit check for 0.4.0 preset declarations, settings shape, and
+ * Keyless unit check for preset declarations, settings shape, and
  * portability constraints.
  *
  * Asserts the writer and reviewer models come from configurable volatile
@@ -54,11 +54,11 @@ assert.equal(indexSource.includes('writerModel'), true, 'host Config exposes wri
 assert.equal(indexSource.includes('reviewerModel'), true, 'host Config exposes reviewerModel')
 assert.equal(indexSource.includes('.volatile()'), true, 'model settings are live-volatile')
 const clientSource = readFileSync(join(libDir, 'client.js'), 'utf8')
-for (const marker of ['plugins.item', 'orchestrator-preset', 'subagent-model-selection-settings', 'Writer model', 'Reviewer model']) {
+for (const marker of ['plugins.bundle.config', 'orchestrator-preset', 'subagent-model-selection-settings', 'Writer model', 'Reviewer model']) {
   assert.equal(clientSource.includes(marker), true, `client card includes ${marker}`)
 }
 
-assert.equal(packageJson.version, '0.4.0')
+assert.equal(packageJson.version, '0.5.0')
 assert.equal(packageJson.exports['./client'], './lib/client.js')
 assert.equal(packageJson.dsh.client.platform, 'web')
 assert.equal(packageJson.peerDependencies['@deepseek-ai/schemastery'], '3.20.0')
@@ -91,6 +91,15 @@ assert.equal(defaultReview.modelDiscovery, true, 'review exposes allowlist disco
 assert.equal(Object.hasOwn(defaultReview, 'agentOptions'), false, 'unconfigured reviewer has no inherited default route')
 assert.equal(defaultReview.allowedAgentPresets, undefined, 'review preset is not model-selectable')
 assert.deepEqual(row(orchestrator, 'orchestrator-routing-guard').config, { writerRoute: null, reviewerRoute: null })
+
+// The human `/goal` command is part of the Orchestrator preset exactly as in
+// Standard; the model-facing goal tool stays absent.
+assert.deepEqual(row(orchestrator, 'command-goal'), { id: 'command-goal', name: '@deepseek-ai/dsh-command-goal' })
+assert.equal(row(orchestrator, 'tool-goal'), undefined, 'orchestrator has no tool-goal row')
+assert.equal(orchestrator.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-goal'), false, 'no goal tool plugin in orchestrator')
+assert.equal(row(reviewer, 'command-goal'), undefined, 'reviewer has no command-goal row')
+assert.equal(reviewer.plugins.some(entry => entry.name === '@deepseek-ai/dsh-command-goal'), false, 'no goal command plugin in reviewer')
+assert.equal(reviewer.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-goal'), false, 'no goal tool plugin in reviewer')
 
 // Configured presets bake the exact chosen routes; both settings are independent.
 const writerRoute = { provider: 'example-writer', model: 'model-w' }

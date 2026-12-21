@@ -4,13 +4,13 @@ Orchestrator separates coordination, coding, and review. The main agent reads an
 
 ## Install and configure
 
-This release targets DSH Web **0.3.0-rc.1**. Download the [package archive](https://github.com/truemoroz/dsh-orchestrator-preset/releases/download/v0.4.0/dsh-orchestrator-preset-0.4.0.tgz) and install it as a bundle in your existing Web profile:
+This release targets DSH Web **0.3.0-rc.1**. Install the package archive as a bundle in your existing Web profile:
 
 ```sh
-dsh plugin --profile web add ./dsh-orchestrator-preset-0.4.0.tgz
+dsh plugin --profile web add ./dsh-orchestrator-preset-0.5.0.tgz
 ```
 
-Use your actual profile name if it is not `web`. If the plugin manager requests a restart, restart DSH Web. In **Plugins → Orchestrator**, choose the **Writer model** and **Reviewer model**. Choose a route that your DSH host has configured and authorized for subagents. This package does not configure API keys or add model providers.
+Use your actual profile name if it is not `web`. If the plugin manager requests a restart, restart DSH Web. Open **Plugins → Installed plugins → dsh-orchestrator-preset** and choose the **Writer model** and **Reviewer model**. Choose routes that your DSH host has configured and authorized for subagents. This package does not configure API keys or add model providers.
 
 - **Writer model** is required for coding delegation. The `subagent` tool uses this route automatically; it does not accept a per-call model override.
 - **Reviewer model** is the default for `subagent_review`. An explicit pair of provider and model still selects an authorized route for that call. The plugin does not trigger code review automatically.
@@ -19,11 +19,13 @@ The bundle does not ship deployment-specific model routes. On upgrade from 0.3.0
 
 ## Use Orchestrator
 
-Choose **Orchestrator** when starting a session. Give it a coding task as usual; you do not need to tell it to invoke a subagent. The coding subagent runs in **Standard mode** and can edit only within DSH's applicable access policy. The coordinator itself cannot run a shell or write source files through its tools. **Orchestrator: review** can also be selected directly for read-only work.
+Choose **Orchestrator** when starting a session. Give it a coding task as usual; you do not need to tell it to invoke a subagent. The coding subagent runs in **Standard mode** and can edit only within DSH's applicable access policy. The coordinator itself cannot run a shell or write source files through its tools. The `/goal` command is available in Orchestrator sessions for long-running tasks; model-facing goal tools are not exposed to the orchestrator agent. **Orchestrator: review** can also be selected directly for read-only work.
 
 To choose Orchestrator for new tasks, go to **Settings → Agent presets → Orchestrator → Set as new task default**. Installing the plugin does not change that setting. The preset IDs remain `orchestrator` and `orchestrator-reviewer` across the English rename, and the bundle does not replace Standard mode.
 
 If meow-memory is installed, Orchestrator can search, read, add, and update memories through its four dedicated tools. It does not gain direct database access, and the reviewer does not receive memory tools.
+
+If the optional Agent Teams plugin is installed, Orchestrator also coordinates shared board tasks through `team_task_create`, `team_task_list`, `team_task_get`, and `team_task_update`. These four tools follow the same optional rule as memory: they enter the coordinator's visible tool set only while the provider is installed, and the execution allowlist permits them even when they are absent or when the team tools are disabled for one Agent. Turning the team tools off for an Agent hides them from that session without lifting the Orchestrator tool restriction. Without the provider, the coordinator keeps its base tools and the four names are simply absent from its model-visible set.
 
 ## Verification and limits
 

@@ -17,7 +17,7 @@ import { createMockAdapter } from './mock-llm.mjs'
 
 export const name = 'orchestrator-smoke-fixture'
 
-export const inject = ['agentPresets', 'tools', 'agents', 'llm', 'appExit', 'settings']
+export const inject = ['agentPresets', 'tools', 'agents', 'agentTeams', 'commands', 'llm', 'appExit', 'settings']
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -234,6 +234,26 @@ async function run(ctx, config) {
 
       const visible = ctx.tools.getAll(agent).map(tool => tool.name).sort()
       out.checks.visibleTools = visible
+      await ctx.agentTeams.setEnabled(agent, true)
+      try {
+        out.checks.teamworkToolsEnabled = ctx.tools.getAll(agent).map(tool => tool.name).sort()
+        out.checks.teamworkListEnabled = await executeTool('teamwork-list-enabled', 'team_task_list', {})
+      } finally {
+        await ctx.agentTeams.setEnabled(agent, false)
+      }
+      out.checks.teamworkToolsDisabled = ctx.tools.getAll(agent).map(tool => tool.name).sort()
+      out.checks.orchestratorCommands = ctx.commands.list(agent).map(command => ({
+        name: command.name,
+        definitionId: command.definitionId ?? null,
+      }))
+      const goalCommand = ctx.commands.find(agent, 'goal')
+      out.checks.orchestratorGoalCommand = goalCommand === undefined
+        ? null
+        : {
+            name: goalCommand.name,
+            description: goalCommand.description,
+            input: goalCommand.input ?? null,
+          }
       out.checks.escapeVisibleToRealAgent = visible.includes('escape_write')
       out.checks.askUserVisible = visible.includes('ask_user_question')
       out.checks.memoryVisibleWithoutPlugin = MEMORY_TOOLS.some(toolName => visible.includes(toolName))
@@ -381,6 +401,7 @@ async function run(ctx, config) {
           memoryVisible: MEMORY_TOOLS.every(toolName => syntheticVisible.includes(toolName)),
           tools: syntheticVisible,
         }
+        out.checks.reviewerCommands = ctx.commands.list(reviewerSyntheticKey).map(command => command.name)
         out.checks.reviewerSyntheticGuards = guardSnapshot(ctx, reviewerSyntheticKey)
         rmSync(markerPath, { force: true })
         const bypassBatch = await ctx.tools.execute({

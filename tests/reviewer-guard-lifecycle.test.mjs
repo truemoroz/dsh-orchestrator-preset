@@ -10,12 +10,15 @@
  */
 
 import assert from 'node:assert/strict'
-import { apply as applyOrchestrator, MEMORY_TOOLS, TOOL_ALLOWLIST as ORCHESTRATOR_ALLOWLIST, PRESET_ID as ORCHESTRATOR_PRESET } from '../lib/guard.js'
+import { apply as applyOrchestrator, MEMORY_TOOLS, TEAM_TOOLS, TOOL_ALLOWLIST as ORCHESTRATOR_ALLOWLIST, PRESET_ID as ORCHESTRATOR_PRESET } from '../lib/guard.js'
 import { apply as applyReviewer, TOOL_ALLOWLIST as REVIEWER_ALLOWLIST, PRESET_ID as REVIEWER_PRESET } from '../lib/reviewer-guard.js'
 
 assert.deepEqual([...REVIEWER_ALLOWLIST], ['read', 'read_image', 'grep', 'glob'], 'reviewer allowlist is read-only')
 
-const ORCHESTRATOR_BASE = ORCHESTRATOR_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name))
+// Both optional providers are absent from this runtime, so the base filter and
+// the memory-arrival filter each exclude the names that are not registered yet.
+const ORCHESTRATOR_BASE = ORCHESTRATOR_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name) && !TEAM_TOOLS.includes(name))
+const ORCHESTRATOR_WITH_MEMORY = ORCHESTRATOR_ALLOWLIST.filter(name => !TEAM_TOOLS.includes(name))
 const BASE_NAMES = new Set([...ORCHESTRATOR_BASE, ...REVIEWER_ALLOWLIST])
 const globalTools = new Set()
 const listeners = new Map()
@@ -152,7 +155,7 @@ emit('tools/change', {})
 assert.equal(agent.restrictions.length, 3, 'orchestrator restriction replaced when optional tools arrive')
 assert.equal(agent.restrictions[1].active, false, 'previous orchestrator restriction lifted')
 assert.equal(agent.restrictions[2].active, true, 'new orchestrator restriction active')
-assert.deepEqual(agent.restrictions[2].allow, ORCHESTRATOR_ALLOWLIST, 'arrived optional tools enter orchestrator allow')
+assert.deepEqual(agent.restrictions[2].allow, ORCHESTRATOR_WITH_MEMORY, 'arrived memory tools enter orchestrator allow while absent team tools stay out')
 assert.equal(disposedAgent.restrictions.length, 1, 'reviewer restriction not replaced by optional arrival')
 assert.deepEqual(disposedAgent.restrictions[0].allow, REVIEWER_ALLOWLIST, 'reviewer allow stays exact read-only')
 
