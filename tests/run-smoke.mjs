@@ -192,22 +192,32 @@ if (result !== null) {
   check(result.checks.standardResolve?.id === 'standard', 'standard resolves', JSON.stringify(result.checks.standardResolve))
   check(result.checks.reviewerResolve?.id === 'orchestrator-reviewer', 'reviewer resolves', JSON.stringify(result.checks.reviewerResolve))
 
+  const visible = result.checks.visibleTools ?? []
   const expected = [
     'glob', 'grep', 'list_agents', 'list_subagent_models', 'read', 'read_image',
-    'send_message', 'subagent', 'subagent_review', 'todo_write', 'wait_agent',
+    'send_message', 'subagent', 'subagent_review', 'todo_write', 'wait_agent', 'workflow',
+    'ask_user_question', 'create_goal', 'get_goal', 'update_goal', 'interrupt_agent',
+    'job_kill', 'job_list', 'job_output', 'present', 'schedule_create', 'schedule_edit',
+    'schedule_list', 'schedule_view', 'skill',
+    ...['web_fetch', 'web_search'].filter(name => visible.includes(name)),
   ].sort()
   const expectedWithMemory = [...expected, ...memoryTools].sort()
-  const visible = result.checks.visibleTools ?? []
   check(JSON.stringify(visible) === JSON.stringify(expected), 'real agent has base tools with Teamwork off and no memory plugin', JSON.stringify(visible))
+  check(result.checks.imageVisible === true && result.checks.imageResult?.isError === false && result.checks.imageResult?.content === 'mock image response' && result.checks.imageVisibleAfterRemoval === false, 'root can run image_gen only while its provider registers it', JSON.stringify(result.checks.imageResult))
   const expectedWithTeamwork = [...expected, 'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'].sort()
   check(JSON.stringify(result.checks.teamworkToolsEnabled) === JSON.stringify(expectedWithTeamwork), 'enabling Teamwork in place exposes exactly four additional tools', JSON.stringify(result.checks.teamworkToolsEnabled))
   check(result.checks.teamworkListEnabled?.isError === false, 'root can execute team_task_list while Teamwork is enabled', JSON.stringify(result.checks.teamworkListEnabled))
   check(JSON.stringify(result.checks.teamworkToolsDisabled) === JSON.stringify(expected), 'disabling Teamwork in place restores the base tools', JSON.stringify(result.checks.teamworkToolsDisabled))
+  const workflowDefault = result.checks.workflowDefault
+  check(workflowDefault?.result.content?.includes('Workflow child result.') === true, 'stock workflow returns the child result', JSON.stringify(workflowDefault))
+  check(workflowDefault?.requests.length === 1 && workflowDefault.requests.every(request => request.provider === 'a6-deepseek-flash' && request.model === 'deepseek-v4.1-flash-1017' && request.tools.includes('write')), 'workflow uses the fixed Writer route and Standard tools', JSON.stringify(workflowDefault))
+  check(result.checks.workflowOverride?.requests.length === 0, 'a differing workflow route never starts a child', JSON.stringify(result.checks.workflowOverride))
   check(result.checks.orchestratorCommands?.some(command => command.name === 'goal' && command.definitionId === '@deepseek-ai/dsh-command-goal') === true, 'real orchestrator agent registers the /goal command', JSON.stringify(result.checks.orchestratorCommands))
   check(result.checks.orchestratorGoalCommand?.name === 'goal' && result.checks.orchestratorGoalCommand?.input?.attachments === true, 'orchestrator /goal command carries standard descriptor', JSON.stringify(result.checks.orchestratorGoalCommand))
   check(result.checks.reviewerCommands?.includes('goal') === false, 'reviewer preset does not register /goal', JSON.stringify(result.checks.reviewerCommands))
   check(result.checks.escapeVisibleToRealAgent === false, 'global escape_write hidden from real agent')
-  check(result.checks.askUserVisible === false, 'ask_user_question removed from orchestrator')
+  check(result.checks.askUserVisible === true, 'orchestrator can ask structured questions')
+  check(result.checks.planEnter?.kind === 'success' && result.checks.planExitToolVisible === true && result.checks.planLeave?.kind === 'success', 'orchestrator enters and leaves the stock plan mode', JSON.stringify([result.checks.planEnter, result.checks.planExitToolVisible, result.checks.planLeave]))
   check(result.checks.memoryVisibleWithoutPlugin === false, 'optional memory tools absent without plugin', JSON.stringify(result.checks.visibleTools))
   for (const toolName of memoryTools) {
     check(result.checks.memoryGuardAllowedWithoutPlugin?.[toolName] === true, `static guard allows optional ${toolName}`, JSON.stringify(result.checks.memoryGuardAllowedWithoutPlugin))

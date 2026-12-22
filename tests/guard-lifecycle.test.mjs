@@ -17,9 +17,10 @@ import { apply, MEMORY_TOOLS, PRESET_ID, TEAM_TOOLS, TOOL_ALLOWLIST } from '../l
 // Both optional providers (meow-memory, Agent Teams) are absent from the
 // runtime at mount, so the expected per-Agent filter starts as the static
 // allowlist minus every optional name.
-const BASE_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name) && !TEAM_TOOLS.includes(name))
+const BASE_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name) && !TEAM_TOOLS.includes(name) && name !== 'image_gen')
 // Memory installed, Agent Teams still absent.
-const MEMORY_ONLY_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !TEAM_TOOLS.includes(name))
+const MEMORY_ONLY_ALLOWLIST = TOOL_ALLOWLIST.filter(name => !TEAM_TOOLS.includes(name) && name !== 'image_gen')
+const WITHOUT_IMAGE = TOOL_ALLOWLIST.filter(name => name !== 'image_gen')
 const listeners = new Map()
 const effects = []
 const guardCalls = []
@@ -107,7 +108,7 @@ for (const toolName of MEMORY_TOOLS) {
 }
 assert.equal(guardCalls[0]({ name: 'memory_project' }).info.code, 'ORCHESTRATOR_TOOL_DENIED', 'other memory tools denied')
 assert.equal(guardCalls[0]({ name: 'write' }).info.code, 'ORCHESTRATOR_TOOL_DENIED', 'non-allowlisted tool denied')
-assert.equal(guardCalls[0]({ name: 'ask_user_question' }).info.code, 'ORCHESTRATOR_TOOL_DENIED', 'removed question tool denied')
+assert.equal(guardCalls[0]({ name: 'ask_user_question' }), undefined, 'coordinator can ask structured questions')
 
 assert.equal(agent.restrictions.length, 1, 'restriction installed on agent.ctx without optional tools')
 assert.deepEqual(agent.restrictions[0].allow, BASE_ALLOWLIST, 'absent optional tools are excluded from allow')
@@ -163,7 +164,7 @@ for (const toolName of TEAM_TOOLS) globalTools.add(toolName)
 emit('tools/change', {})
 assert.equal(teamAgent.restrictions.length, 2, 'present team provider replaces the restriction')
 assert.equal(teamAgent.restrictions[0].active, false, 'previous team restriction lifted')
-assert.deepEqual(teamAgent.restrictions[1].allow, TOOL_ALLOWLIST, 'present team provider enters allow')
+assert.deepEqual(teamAgent.restrictions[1].allow, WITHOUT_IMAGE, 'present team provider enters allow')
 assert.equal(teamAgent.lifted, 1, 'team arrival lifted exactly once')
 assert.equal(teamAgent.restrictions.length, 2, 'per-Agent team-tool hiding reattaches nothing')
 assert.equal(teamAgent.restrictions[1].active, true, 'per-Agent team-tool hiding keeps the restriction')
@@ -183,14 +184,14 @@ for (const toolName of TEAM_TOOLS) globalTools.add(toolName)
 emit('tools/change', {})
 assert.equal(teamAgent.restrictions.length, 4, 'returned team provider replaces the restriction')
 assert.equal(teamAgent.restrictions[2].active, false, 'team restriction lifted on return')
-assert.deepEqual(teamAgent.restrictions[3].allow, TOOL_ALLOWLIST, 'returned team names enter allow')
+assert.deepEqual(teamAgent.restrictions[3].allow, WITHOUT_IMAGE, 'returned team names enter allow')
 assert.equal(teamAgent.lifted, 3, 'team return lifted exactly once')
 
 agent.ctx.composed = PRESET_ID
 emit('tools/change', {})
 assert.equal(agent.restrictions.length, 5, 'switching back reattaches once')
 assert.equal(agent.restrictions[4].active, true, 'reattached restriction active')
-assert.deepEqual(agent.restrictions[4].allow, TOOL_ALLOWLIST, 'reattached restriction keeps live optional tools')
+assert.deepEqual(agent.restrictions[4].allow, WITHOUT_IMAGE, 'reattached restriction keeps live optional tools')
 
 const disposedAgent = makeAgent('agent-b')
 agents.push(disposedAgent)
@@ -213,6 +214,20 @@ emit('tools/change', {})
 assert.equal(agent.restrictions.length, 5, 'disposed guard does not reattach restriction')
 assert.equal(teamAgent.restrictions.length, 4, 'disposed guard does not reattach the team restriction')
 assert.deepEqual(warnings, [], 'lifecycle produced no warnings')
+
+// Model visibility follows the actual provider registration, not merely the allowlist.
+const imageAgent = makeAgent('agent-image')
+agents.push(imageAgent)
+apply(ctx)
+assert.equal(guardCalls.at(-1)({ name: 'image_gen' }), undefined)
+assert.equal(imageAgent.restrictions.at(-1).allow.includes('image_gen'), false)
+globalTools.add('image_gen')
+emit('tools/change', {})
+assert.deepEqual(imageAgent.restrictions.at(-1).allow, TOOL_ALLOWLIST)
+globalTools.delete('image_gen')
+emit('tools/change', {})
+assert.deepEqual(imageAgent.restrictions.at(-1).allow, WITHOUT_IMAGE)
+for (const dispose of effects.splice(0).reverse()) dispose()
 
 console.log(JSON.stringify({
   passed: true,

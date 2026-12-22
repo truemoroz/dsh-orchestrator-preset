@@ -58,7 +58,7 @@ for (const marker of ['plugins.bundle.config', 'orchestrator-preset', 'subagent-
   assert.equal(clientSource.includes(marker), true, `client card includes ${marker}`)
 }
 
-assert.equal(packageJson.version, '0.5.0')
+assert.equal(packageJson.version, '0.7.1')
 assert.equal(packageJson.exports['./client'], './lib/client.js')
 assert.equal(packageJson.dsh.client.platform, 'web')
 assert.equal(packageJson.peerDependencies['@deepseek-ai/schemastery'], '3.20.0')
@@ -92,11 +92,9 @@ assert.equal(Object.hasOwn(defaultReview, 'agentOptions'), false, 'unconfigured 
 assert.equal(defaultReview.allowedAgentPresets, undefined, 'review preset is not model-selectable')
 assert.deepEqual(row(orchestrator, 'orchestrator-routing-guard').config, { writerRoute: null, reviewerRoute: null })
 
-// The human `/goal` command is part of the Orchestrator preset exactly as in
-// Standard; the model-facing goal tool stays absent.
+// The coordinator can manage goals; the reviewer remains read-only.
 assert.deepEqual(row(orchestrator, 'command-goal'), { id: 'command-goal', name: '@deepseek-ai/dsh-command-goal' })
-assert.equal(row(orchestrator, 'tool-goal'), undefined, 'orchestrator has no tool-goal row')
-assert.equal(orchestrator.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-goal'), false, 'no goal tool plugin in orchestrator')
+assert.equal(row(orchestrator, 'tool-goal').name, '@deepseek-ai/dsh-tool-goal')
 assert.equal(row(reviewer, 'command-goal'), undefined, 'reviewer has no command-goal row')
 assert.equal(reviewer.plugins.some(entry => entry.name === '@deepseek-ai/dsh-command-goal'), false, 'no goal command plugin in reviewer')
 assert.equal(reviewer.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-goal'), false, 'no goal tool plugin in reviewer')
@@ -118,16 +116,24 @@ assert.equal(sameModelRoute(writerRoute, undefined), false)
 
 // The writer schema remains fixed: no model-selection configuration is
 // enabled on it, and the review tool remains the only route-field tool.
-assert.equal(row(orchestrator, 'tool-ask-user'), undefined, 'orchestrator question tool removed')
-assert.equal(orchestrator.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-ask-user'), false, 'no question plugin row')
+assert.equal(row(orchestrator, 'tool-ask-user').name, '@deepseek-ai/dsh-tool-ask-user')
+assert.equal(row(orchestrator, 'tool-subagent-control').config.interrupt, true)
+assert.equal(row(orchestrator, 'planning').config.some(entry => entry.name === '@deepseek-ai/dsh-plan-mode'), true)
 assert.equal(orchestrator.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-bash' || entry.name === '@deepseek-ai/dsh-tool-pwsh'), false, 'no shell row in orchestrator')
 assert.equal(orchestrator.plugins.some(entry => entry.id === 'orchestrator-guard'), true, 'orchestrator allowlist guard row present')
 assert.equal(orchestrator.plugins.some(entry => entry.id === 'orchestrator-routing-guard'), true, 'orchestrator route guard row present')
 
-for (const toolName of ['read', 'read_image', 'grep', 'glob', ...MEMORY_TOOLS, 'subagent', 'subagent_review', 'send_message', 'list_agents', 'wait_agent', 'list_subagent_models', 'todo_write']) {
+for (const toolName of ['read', 'read_image', 'grep', 'glob', ...MEMORY_TOOLS, 'subagent', 'subagent_review', 'send_message', 'list_agents', 'wait_agent', 'list_subagent_models', 'todo_write', 'workflow']) {
   assert.equal(ORCHESTRATOR_ALLOWLIST.includes(toolName), true, `orchestrator allowlist includes ${toolName}`)
 }
-assert.equal(ORCHESTRATOR_ALLOWLIST.includes('ask_user_question'), false, 'orchestrator allowlist excludes question tool')
+for (const toolName of [
+  'ask_user_question', 'exit_plan_mode', 'interrupt_agent', 'job_list', 'job_output', 'job_kill',
+  'skill', 'present', 'schedule_create', 'schedule_list', 'schedule_view', 'schedule_edit',
+  'web_search', 'web_fetch', 'create_goal', 'get_goal', 'update_goal',
+]) {
+  assert.equal(ORCHESTRATOR_ALLOWLIST.includes(toolName), true, `orchestrator allowlist includes ${toolName}`)
+  assert.equal(REVIEWER_ALLOWLIST.includes(toolName), false, `reviewer allowlist excludes ${toolName}`)
+}
 for (const toolName of ['memory_project', 'memory_home', 'memory_find_similar', 'memory_dream']) {
   assert.equal(ORCHESTRATOR_ALLOWLIST.includes(toolName), false, `orchestrator allowlist excludes ${toolName}`)
 }

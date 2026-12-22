@@ -129,7 +129,11 @@ export async function apply(ctx, config) {
       const expected = [
         'read', 'read_image', 'grep', 'glob', ...MEMORY_TOOLS,
         'subagent', 'subagent_review', 'send_message', 'list_agents', 'wait_agent',
-        'list_subagent_models', 'todo_write',
+        'list_subagent_models', 'todo_write', 'workflow',
+        'ask_user_question', 'create_goal', 'get_goal', 'update_goal', 'interrupt_agent',
+        'job_kill', 'job_list', 'job_output', 'present', 'schedule_create', 'schedule_edit',
+        'schedule_list', 'schedule_view', 'skill',
+        ...['web_fetch', 'web_search'].filter(name => visible.includes(name)),
       ].sort()
       out.checks.visibleTools = visible
       out.checks.expectedTools = expected

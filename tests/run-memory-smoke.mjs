@@ -193,7 +193,7 @@ if (result !== null) {
   check(JSON.stringify(result.checks.visibleTools) === JSON.stringify(expectedTools), 'orchestrator sees base tools plus exactly four memory tools', JSON.stringify(result.checks.visibleTools))
   check(result.checks.memoryExtraVisible?.length === 0, 'non-allowlisted memory tools hidden', JSON.stringify(result.checks.memoryExtraVisible))
   check(result.checks.escapeVisible === false, 'escape_write hidden from orchestrator')
-  check(result.checks.askUserVisible === false, 'ask_user_question hidden from orchestrator')
+  check(result.checks.askUserVisible === true, 'orchestrator can ask structured questions with memory installed')
   for (const toolName of memoryTools) {
     check(result.checks.memoryGuardAllows?.[toolName] === true, `orchestrator guard allows ${toolName}`)
     check(result.checks.guards?.[toolName] === null, `orchestrator guard check allows ${toolName}`, JSON.stringify(result.checks.guards?.[toolName]))

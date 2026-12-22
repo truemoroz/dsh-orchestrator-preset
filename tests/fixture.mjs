@@ -234,6 +234,21 @@ async function run(ctx, config) {
 
       const visible = ctx.tools.getAll(agent).map(tool => tool.name).sort()
       out.checks.visibleTools = visible
+      const disposeImageTool = ctx.tools.register(toolsModule.defineTool({
+        name: 'image_gen',
+        description: 'Keyless image provider fixture.',
+        host: 'independent',
+        parameters: {},
+        output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+        async execute() { return 'mock image response' },
+      }))
+      try {
+        out.checks.imageVisible = ctx.tools.get('image_gen', agent) !== undefined
+        out.checks.imageResult = await executeTool('smoke-image', 'image_gen', {})
+      } finally {
+        disposeImageTool()
+      }
+      out.checks.imageVisibleAfterRemoval = ctx.tools.get('image_gen', agent) !== undefined
       await ctx.agentTeams.setEnabled(agent, true)
       try {
         out.checks.teamworkToolsEnabled = ctx.tools.getAll(agent).map(tool => tool.name).sort()
@@ -298,8 +313,8 @@ async function run(ctx, config) {
 
       const unsafeNames = [
         'write', 'edit', 'apply_patch', 'bash', 'pwsh', 'run_code',
-        'workflow', 'browser_upload', 'openspec_init', 'escape_write',
-        'agent_team', 'ask_user_question',
+        'browser_upload', 'openspec_init', 'escape_write',
+        'agent_team',
       ]
       const guardChecks = {}
       for (const toolName of unsafeNames) {
@@ -314,6 +329,21 @@ async function run(ctx, config) {
         subagentReviewAllowed: ctx.tools.checkGuards({ name: 'subagent_review', agent }) === undefined,
         listSubagentModelsAllowed: ctx.tools.checkGuards({ name: 'list_subagent_models', agent }) === undefined,
       }
+
+      const runWorkflow = (id, script) => executeTool(id, 'workflow', {
+        script,
+        meta: { name: id, description: 'Exercise the scoped writer route.' },
+      })
+      const childRequests = (offset) => llmRequests.slice(offset)
+        .filter(request => request.purpose === null && request.sessionId !== agent.id)
+        .map(({ provider, model, toolNames }) => ({ provider, model, tools: toolNames }))
+      let requestOffset = llmRequests.length
+      const workflowDefault = await runWorkflow('workflow-default', 'return await agent("TEST_WORKFLOW_CHILD: Return a short result.");')
+      out.checks.workflowDefault = { result: workflowDefault, requests: childRequests(requestOffset) }
+      requestOffset = llmRequests.length
+      const workflowOverride = await runWorkflow('workflow-override',
+        'return await agent("TEST_WORKFLOW_CHILD: Do not change files.", { provider: "gemini-4-neon", model: "gemini-4-neon" });')
+      out.checks.workflowOverride = { result: workflowOverride, requests: childRequests(requestOffset) }
 
       // Allowed read must actually work through the real Agent scope.
       const readBatch = await ctx.tools.execute({
@@ -835,6 +865,10 @@ async function run(ctx, config) {
       out.checks.finalMemoryVisibleAfterRemoval = MEMORY_TOOLS.some(toolName => out.checks.finalVisibleToolsAfterMemoryRemoval.includes(toolName))
       out.checks.finalWriteDeniedAfterMemoryRemoval = ctx.tools.checkGuards({ name: 'write', agent })?.reason ?? null
       out.checks.sampleUnchanged = readFileSync(samplePath, 'utf8') === sampleContent
+      const planSignal = AbortSignal.timeout(10000)
+      out.checks.planEnter = (await ctx.commands.execute(agent, '/plan', [], planSignal))?.result
+      out.checks.planExitToolVisible = ctx.tools.get('exit_plan_mode', agent) !== undefined
+      out.checks.planLeave = (await ctx.commands.execute(agent, '/plan off', [], planSignal))?.result
       out.checks.llmRequests = llmRequests
     } finally {
       await handle.dispose()

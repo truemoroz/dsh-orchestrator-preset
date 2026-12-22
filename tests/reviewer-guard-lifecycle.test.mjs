@@ -17,8 +17,8 @@ assert.deepEqual([...REVIEWER_ALLOWLIST], ['read', 'read_image', 'grep', 'glob']
 
 // Both optional providers are absent from this runtime, so the base filter and
 // the memory-arrival filter each exclude the names that are not registered yet.
-const ORCHESTRATOR_BASE = ORCHESTRATOR_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name) && !TEAM_TOOLS.includes(name))
-const ORCHESTRATOR_WITH_MEMORY = ORCHESTRATOR_ALLOWLIST.filter(name => !TEAM_TOOLS.includes(name))
+const ORCHESTRATOR_BASE = ORCHESTRATOR_ALLOWLIST.filter(name => !MEMORY_TOOLS.includes(name) && !TEAM_TOOLS.includes(name) && name !== 'image_gen')
+const ORCHESTRATOR_WITH_MEMORY = ORCHESTRATOR_ALLOWLIST.filter(name => !TEAM_TOOLS.includes(name) && name !== 'image_gen')
 const BASE_NAMES = new Set([...ORCHESTRATOR_BASE, ...REVIEWER_ALLOWLIST])
 const globalTools = new Set()
 const listeners = new Map()
@@ -114,12 +114,12 @@ applyReviewer(reviewerCtx)
 assert.equal(orchestratorGuardCalls.length, 1, 'orchestrator guard registered')
 assert.equal(reviewerGuardCalls.length, 1, 'reviewer guard registered')
 
-const orchestratorDeny = orchestratorGuardCalls[0]({ name: 'ask_user_question' })
+const orchestratorDeny = orchestratorGuardCalls[0]({ name: 'write' })
 assert.equal(orchestratorDeny.info.code, 'ORCHESTRATOR_TOOL_DENIED', 'orchestrator guard owns its denial')
 const reviewerDeny = reviewerGuardCalls[0]({ name: 'write' })
 assert.equal(reviewerDeny.info.code, 'REVIEWER_TOOL_DENIED', 'reviewer guard denies write')
 assert.equal(reviewerDeny.info.name, 'ReviewerToolDenied', 'reviewer denial names its guard')
-for (const toolName of ['edit', 'apply_patch', 'bash', 'pwsh', 'run_code', 'subagent', 'subagent_review', 'workflow', 'escape_write', 'skill', 'plugin_manager', ...MEMORY_TOOLS, 'memory_project', 'memory_home', 'memory_find_similar', 'memory_dream']) {
+for (const toolName of ['edit', 'apply_patch', 'bash', 'pwsh', 'run_code', 'image_gen', 'subagent', 'subagent_review', 'workflow', 'escape_write', 'skill', 'plugin_manager', ...MEMORY_TOOLS, 'memory_project', 'memory_home', 'memory_find_similar', 'memory_dream']) {
   assert.equal(reviewerGuardCalls[0]({ name: toolName })?.info.code, 'REVIEWER_TOOL_DENIED', `reviewer guard denies ${toolName}`)
 }
 for (const toolName of [...REVIEWER_ALLOWLIST]) {

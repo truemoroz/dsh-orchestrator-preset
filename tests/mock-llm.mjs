@@ -68,6 +68,13 @@ export function createMockAdapter(LlmAdapter, options) {
         return
       }
 
+      if (request.messages.some(message => message.role === 'user' && JSON.stringify(message.content).includes('TEST_WORKFLOW_CHILD:'))) {
+        record.action = 'workflow-child'
+        yield* textChunks('Workflow child result.')
+        yield { type: 'finish', reason: { kind: 'stop' } }
+        return
+      }
+
       if (hasToolResult) {
         record.action = isWriterChild
           ? 'writer-final'
